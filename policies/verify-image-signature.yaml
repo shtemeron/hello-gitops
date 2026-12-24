@@ -1,0 +1,50 @@
+# Only images built and signed by our pipeline may run.
+#
+# Every container image in a workload namespace must have a Cosign keyless
+# signature whose certificate was issued to a GitHub Actions workflow
+# (.github/workflows/ci.yaml) running on the main branch of a repository
+# owned by shtemeron. An unsigned image, or one signed by any other identity,
+# is rejected at admission.
+#
+# Scope: every namespace except the platform's own (opt-out), so a new
+# namespace is protected by default.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signature
+spec:
+  validationActions: [Audit]
+  # If Kyverno cannot reach the registry or Sigstore, the pod is rejected.
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, local-path-storage, argocd, kyverno]
+  # All images, whatever the registry.
+  matchImageReferences:
+    - glob: "*"
+  attestors:
+    - name: pipeline
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: ^https://github\.com/shtemeron/[A-Za-z0-9_.-]+/\.github/workflows/ci\.yaml@refs/heads/main$
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validationConfigurations:
+    required: true
+    verifyDigest: true
+    # Pin tags to the verified digest. The chart already deploys by digest.
+    mutateDigest: true
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.pipeline])).all(e, e > 0)
+      message: image is not signed by the shtemeron CI pipeline on main

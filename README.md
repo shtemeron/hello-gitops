@@ -46,7 +46,8 @@ Requires Docker Desktop, kind, kubectl and Helm.
 | `cluster/` | kind cluster definition |
 | `bootstrap/` | Argo CD Helm values and the root application |
 | `argocd/projects/` | AppProjects: `platform` (cluster-wide components) and `hello` (team, limited to its `hello-<env>` namespaces, e.g. `hello-dev`) |
-| `argocd/platform/` | Platform Applications, ordered by sync wave: Kyverno (wave 0) |
+| `argocd/platform/` | Platform Applications, ordered by sync wave: Kyverno (wave 0), Kyverno policies (wave 1) |
+| `policies/` | Kyverno admission policies (see below) |
 | `argocd/applicationsets/` | `services` ApplicationSet (wave 2): one Application per `apps/<service>/envs/<env>` folder |
 | `charts/hello/` | Helm chart: Deployment by image digest, Service, ServiceAccount |
 | `apps/hello/envs/dev/` | dev values: image digest and commit (written by the pipeline), NodePort 30080 |
@@ -64,6 +65,21 @@ The `services` ApplicationSet uses a Git directory generator over `apps/*/envs/*
   AppProject named after the service (the team's onboarding step, which sets its allowed namespaces).
 
 Every generated namespace enforces the `restricted` Pod Security Standard.
+
+## Admission policies
+
+Kyverno 1.20 accepts only the CEL-based `policies.kyverno.io` types; the legacy `ClusterPolicy`
+is rejected at creation.
+
+| Policy | Type | Rule |
+|---|---|---|
+| [verify-image-signature](policies/verify-image-signature.yaml) | `ImageValidatingPolicy` | Every image must have a Cosign keyless signature from a GitHub Actions workflow `ci.yaml` on `main` in a `shtemeron` repository (issuer `token.actions.githubusercontent.com`), recorded in Rekor. Tags are pinned to the verified digest. |
+| [restrict-image-registries](policies/restrict-image-registries.yaml) | `ValidatingPolicy` | Every image must come from `ghcr.io/shtemeron/`. Offline and fast; also checked on Deployments, Jobs and other controllers. |
+
+- **Scope:** all namespaces except `kube-system`, `kube-public`, `kube-node-lease`,
+  `local-path-storage`, `argocd` and `kyverno`. A new namespace is covered by default.
+- **Failure mode:** `failurePolicy: Fail`. If Kyverno cannot reach the registry or Sigstore,
+  pods are rejected rather than admitted unchecked.
 
 ## Chart security defaults
 

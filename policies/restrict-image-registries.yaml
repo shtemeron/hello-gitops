@@ -1,0 +1,36 @@
+# Images may only come from our registry path.
+#
+# Defense in depth next to verify-image-signature: a fast, offline check with a
+# clear message, which still holds if the signature policy is in Audit mode
+# or cannot reach Sigstore.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-image-registries
+spec:
+  validationActions: [Audit]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, local-path-storage, argocd, kyverno]
+  # Also check Deployments, Jobs etc., so a bad image is rejected when the
+  # controller is applied, not later when its pods are created.
+  autogen:
+    podControllers:
+      controllers: [deployments, replicasets, statefulsets, daemonsets, jobs, cronjobs]
+  variables:
+    - name: images
+      expression: >-
+        (object.spec.containers + object.spec.?initContainers.orValue([])).map(c, c.image)
+  validations:
+    - expression: variables.images.all(image, image.startsWith('ghcr.io/shtemeron/'))
+      messageExpression: >-
+        'images must come from ghcr.io/shtemeron/, got: ' +
+        variables.images.filter(image, !image.startsWith('ghcr.io/shtemeron/')).join(', ')

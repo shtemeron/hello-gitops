@@ -1,0 +1,27 @@
+# Kyverno policies from policies/.
+# Wave 1: after Kyverno (wave 0), before the services (wave 2).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno-policies
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/shtemeron/hello-gitops.git
+    targetRevision: main
+    path: policies
+  # The policies are cluster-scoped; the namespace is only nominal.
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
