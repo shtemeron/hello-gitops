@@ -1,0 +1,11 @@
+# hello in dev (namespace hello-dev).
+# image.digest and commit are updated by the hello-app pipeline.
+
+image:
+  digest: sha256:85b1375126626453c60f0a44861548a91bc4f0a70d3180ce94ac0407acd5c9dd
+commit: 03be420a4e33c01cdddcad88381620c4c68c7c1e
+
+# Local access: kind maps localhost:8080 to NodePort 30080 (cluster/kind-config.yaml).
+service:
+  type: NodePort
+  nodePort: 30080

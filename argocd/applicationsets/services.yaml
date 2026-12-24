@@ -1,0 +1,54 @@
+# One Application per service and environment, generated from the folder layout:
+#
+#   apps/<service>/envs/<env>/values.yaml  ->  Application <service>-<env>
+#                                               chart       charts/<service>
+#                                               namespace   <service>-<env>
+#                                               AppProject  <service>
+#
+# A new environment or service is a new folder; no Application is written by hand.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: services
+  namespace: argocd
+  annotations:
+    # After Kyverno (wave 0) and its policies (wave 1).
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/shtemeron/hello-gitops.git
+        revision: main
+        directories:
+          - path: apps/*/envs/*
+  template:
+    metadata:
+      name: '{{ index .path.segments 1 }}-{{ .path.basename }}'
+      labels:
+        service: '{{ index .path.segments 1 }}'
+        env: '{{ .path.basename }}'
+    spec:
+      project: '{{ index .path.segments 1 }}'
+      source:
+        repoURL: https://github.com/shtemeron/hello-gitops.git
+        targetRevision: main
+        path: 'charts/{{ index .path.segments 1 }}'
+        helm:
+          releaseName: '{{ index .path.segments 1 }}'
+          valueFiles:
+            - '../../{{ .path.path }}/values.yaml'  # relative to charts/<service>
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ index .path.segments 1 }}-{{ .path.basename }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        # Enforce the restricted Pod Security Standard on every service namespace.
+        managedNamespaceMetadata:
+          labels:
+            pod-security.kubernetes.io/enforce: restricted

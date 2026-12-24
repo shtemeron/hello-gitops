@@ -1,0 +1,27 @@
+# Defaults for every environment. Per-environment values are in apps/hello/envs/<env>/values.yaml.
+
+image:
+  repository: ghcr.io/shtemeron/hello-app
+  # Required. The image is always deployed by digest (sha256:...), never by tag:
+  # a tag can be moved, and the signature is bound to the digest.
+  # Set per environment by the pipeline.
+  digest: ""
+
+# Git commit the image was built from. Set by the pipeline; shown as a pod label.
+commit: ""
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 80
+  # Only used when type is NodePort.
+  nodePort: null
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    cpu: 100m
+    memory: 64Mi

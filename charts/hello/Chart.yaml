@@ -1,0 +1,5 @@
+apiVersion: v2
+name: hello
+description: Hello world service, deployed by image digest
+type: application
+version: 0.1.0
