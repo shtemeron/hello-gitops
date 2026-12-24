@@ -1,0 +1,26 @@
+# Helm values for the one-time Argo CD install.
+# Chart argo-cd 10.20.14 (Argo CD v3.6.7), see README "How to run".
+
+# No SSO locally: the built-in admin user is used. Production: SSO via OIDC + RBAC.
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+configs:
+  cm:
+    # Argo CD does not assess the health of Application resources by default
+    # (removed in v1.8). Without this, the sync waves in the root app would not
+    # wait for Kyverno to be Healthy before the service is deployed.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs

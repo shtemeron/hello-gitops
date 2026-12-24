@@ -1,0 +1,20 @@
+# Platform team: cluster-wide components (Kyverno and its policies).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"   # projects must exist before their apps
+spec:
+  description: Platform components owned by the platform team
+  sourceRepos:
+    - https://github.com/shtemeron/hello-gitops.git
+    - https://kyverno.github.io/kyverno/
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: kyverno
+  # Kyverno installs CRDs, webhooks and ClusterPolicies, which are cluster-scoped.
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

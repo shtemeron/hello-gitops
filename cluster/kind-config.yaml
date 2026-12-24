@@ -10,6 +10,13 @@ nodes:
   # one minor behind, so it stays inside Argo CD's and Kyverno's tested versions.
   - role: control-plane
     image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+    # Exposes the dev Service on the host: http://localhost:8080 -> NodePort 30080.
+    # Port mappings can only be set at cluster creation.
+    extraPortMappings:
+      - containerPort: 30080      # NodePort of the hello Service in dev
+        hostPort: 8080
+        listenAddress: "127.0.0.1"  # localhost only, not reachable from the LAN
+        protocol: TCP
   # Workloads run on a worker, not on the control plane, like a real cluster.
   - role: worker
     image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed

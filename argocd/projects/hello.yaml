@@ -1,0 +1,26 @@
+# Product team "hello": may deploy only from this repo, only into its own
+# namespaces (hello-<env>, e.g. hello-dev), and cannot change cluster-wide
+# resources or quotas. A new environment needs no change here.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: hello
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"   # projects must exist before their apps
+spec:
+  description: Applications of the hello team
+  sourceRepos:
+    - https://github.com/shtemeron/hello-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: hello-*
+  # Only Namespace, so Argo CD can create hello-<env> (CreateNamespace=true).
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
