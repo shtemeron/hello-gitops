@@ -1,0 +1,22 @@
+# Image in our registry path, signed with Cosign by a personal identity, not the pipeline.
+# Expected: rejected by verify-image-signature (identity does not match).
+# Run: kubectl apply -f tests/admission/other-signer.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-signer
+  namespace: hello-dev
+spec:
+  # Meets the restricted Pod Security Standard, so only the image can be rejected.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: ghcr.io/shtemeron/hello-app:test-other-signer
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]

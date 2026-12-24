@@ -1,0 +1,22 @@
+# Image from a registry outside ghcr.io/shtemeron/.
+# Expected: rejected by restrict-image-registries.
+# Run: kubectl apply -f tests/admission/other-registry.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-registry
+  namespace: hello-dev
+spec:
+  # Meets the restricted Pod Security Standard, so only the image can be rejected.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: nginx:1.29
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]

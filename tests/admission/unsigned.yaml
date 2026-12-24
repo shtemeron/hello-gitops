@@ -1,0 +1,22 @@
+# Image in our registry path, pushed without a signature.
+# Expected: rejected by verify-image-signature (no signatures found).
+# Run: kubectl apply -f tests/admission/unsigned.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unsigned
+  namespace: hello-dev
+spec:
+  # Meets the restricted Pod Security Standard, so only the image can be rejected.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: ghcr.io/shtemeron/hello-app:test-unsigned
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
