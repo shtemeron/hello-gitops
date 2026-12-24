@@ -16,7 +16,17 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
+  # Argo CD adds its own pre-delete finalizers to every Application at runtime.
+  # Without this, root reports the child Applications as permanently OutOfSync.
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Application
+      jsonPointers:
+        - /metadata/finalizers
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      # Also skip the ignored field when syncing, so root does not strip the finalizers again.
+      - RespectIgnoreDifferences=true
