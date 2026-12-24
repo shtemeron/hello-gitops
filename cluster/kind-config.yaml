@@ -1,0 +1,15 @@
+# Local dev cluster for the assignment.
+# Create:  kind create cluster --config cluster/kind-config.yaml
+# Delete:  kind delete cluster --name hello
+apiVersion: kind.x-k8s.io/v1alpha4
+kind: Cluster
+name: hello
+nodes:
+  # Node image pinned by digest (from the kind v0.33.0 release notes) so every
+  # rebuild gets the same Kubernetes version. v1.36 rather than the newest 1.37:
+  # one minor behind, so it stays inside Argo CD's and Kyverno's tested versions.
+  - role: control-plane
+    image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+  # Workloads run on a worker, not on the control plane, like a real cluster.
+  - role: worker
+    image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
