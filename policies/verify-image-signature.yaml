@@ -13,7 +13,7 @@ kind: ImageValidatingPolicy
 metadata:
   name: verify-image-signature
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]
   # If Kyverno cannot reach the registry or Sigstore, the pod is rejected.
   failurePolicy: Fail
   matchConstraints:

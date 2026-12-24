@@ -8,7 +8,7 @@ kind: ValidatingPolicy
 metadata:
   name: restrict-image-registries
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]
   matchConstraints:
     resourceRules:
       - apiGroups: [""]
