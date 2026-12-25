@@ -7,6 +7,52 @@ and makes the cluster match it.
 The application source code and CI pipeline are in
 [shtemeron/hello-app](https://github.com/shtemeron/hello-app).
 
+## Flow from commit to pod
+
+```mermaid
+flowchart LR
+    A[Push to main<br>hello-app] --> B[test]
+    B --> C[build +<br>smoke test]
+    C --> D[Trivy scan]
+    D --> E[push to GHCR]
+    E --> F[cosign sign<br>keyless]
+    F --> G[deploy-dev:<br>commit digest to<br>hello-gitops]
+    G --> H[Argo CD sync]
+    H --> I[Kyverno admission]
+    I --> J[Pod running<br>in hello-dev]
+```
+
+1. **Commit.** A push to `main` in [hello-app](https://github.com/shtemeron/hello-app) starts the
+   pipeline. A pull request runs only the tests; nothing is built, signed or deployed.
+2. **Test.** `gofmt`, `go vet`, `go test -race` and hadolint.
+3. **Build and smoke test.** The image is built into the runner's Docker, not pushed yet. A smoke
+   test checks that it runs as UID 65532, that `/` returns the commit and that `/healthz` answers.
+4. **Scan.** Trivy fails the run on any CRITICAL or HIGH vulnerability that has a fix. The scan
+   runs before the push, so a failing image never reaches the registry.
+5. **Push.** The image goes to `ghcr.io/shtemeron/hello-app:<commit>`, and the pipeline records
+   its digest. From here on everything refers to the digest, never the tag.
+6. **Sign.** Cosign signs the digest keyless. GitHub OIDC proves the identity
+   `…/hello-app/.github/workflows/ci.yaml@refs/heads/main`, Fulcio issues a short-lived
+   certificate for it, the signature is stored next to the image in GHCR, and the entry is logged
+   in the Rekor transparency log. The pipeline then runs `cosign verify` on its own signature.
+7. **Deploy to dev.** The pipeline writes the digest and commit to
+   `apps/hello/envs/dev/values.yaml` in this repository and commits as a GitHub App bot. The
+   token lasts 1 hour and can only write to `hello-gitops`. The pipeline has no cluster
+   credentials.
+8. **Sync.** Argo CD notices the commit (it polls about every 3 minutes). The `services`
+   ApplicationSet has generated the `hello-dev` Application from the folder name; it renders
+   `charts/hello` with the dev values into a Deployment that references the image by digest.
+9. **Admission.** Each new pod passes Pod Security (`restricted`) and then two Kyverno policies:
+   the image must come from `ghcr.io/shtemeron/`, and it must carry a Rekor-logged keyless
+   signature from `ci.yaml` on `main`. If either check fails, the pod is rejected and the
+   previous version keeps running.
+10. **Running.** The pod serves on port 80 in `hello-dev`, reachable at `http://localhost:8080`
+    (kind port mapping → NodePort 30080 → pod port 80). The response includes the commit, which
+    ties the running pod back to step 1.
+
+The digest connects every step: Trivy scanned it, Cosign signed it, the pipeline wrote it to Git,
+Kyverno verified it, and the pod runs it.
+
 ## How to run
 
 Requires Docker Desktop, kind, kubectl and Helm.
