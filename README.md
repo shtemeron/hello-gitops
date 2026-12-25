@@ -249,6 +249,11 @@ credentials once:
 4. An unsigned image, an image signed by someone else and an image from another registry, each
    rejected by the cluster.
 
+## AI notes
+
+[AI_NOTES.md](AI_NOTES.md): the tools used, AI use per part, the main prompts, what the AI got
+wrong and how it was fixed, and what I decided.
+
 ## Repository layout
 
 | Path | Purpose |
